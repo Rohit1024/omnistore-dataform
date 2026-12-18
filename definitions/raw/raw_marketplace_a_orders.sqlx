@@ -1,0 +1,19 @@
+config {
+  type: "view",
+  schema: helpers.datasets.raw,
+  name: "raw_marketplace_a_orders",
+  tags: ["schedule_daily", "raw"],
+  description: "Normalized view mapping Marketplace A columns to standard names."
+}
+
+SELECT
+  TRIM(order_ref) AS order_id,
+  LOWER(TRIM(buyer_email)) AS buyer_email,
+  UPPER(TRIM(item_code)) AS sku,
+  CAST(qty AS INT64) AS quantity,
+  CAST(gross_amount AS NUMERIC) AS gross_amount,
+  UPPER(TRIM(curr)) AS currency_code,
+  purchased_at AS order_timestamp,
+  ingested_at AS loaded_at
+FROM
+  ${ref(helpers.datasets.rawInput, "ext_marketplace_a_orders")}

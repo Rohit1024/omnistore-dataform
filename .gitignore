@@ -1,0 +1,7 @@
+.df-credentials.json
+.env
+node_modules/
+generator/output/
+__pycache__/
+.venv/
+.DS_Store

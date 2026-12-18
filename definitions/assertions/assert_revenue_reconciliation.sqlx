@@ -1,0 +1,27 @@
+config {
+  type: "assertion",
+  tags: ["assertions"],
+  description: "Fails if fact_daily_revenue total diverges from fact_orders by more than 0.01."
+}
+
+WITH
+  fact_totals AS (
+  SELECT
+    COALESCE(SUM(net_amount), NUMERIC '0') AS orders_revenue
+  FROM
+    ${ref(helpers.datasets.core, "fact_orders")} ),
+  mart_totals AS (
+  SELECT
+    COALESCE(SUM(total_net_revenue), NUMERIC '0') AS daily_mart_revenue
+  FROM
+    ${ref(helpers.datasets.core, "fact_daily_revenue")} )
+SELECT
+  f.orders_revenue,
+  m.daily_mart_revenue,
+  ABS(f.orders_revenue - m.daily_mart_revenue) AS variance
+FROM
+  fact_totals AS f
+CROSS JOIN
+  mart_totals AS m
+WHERE
+  ABS(f.orders_revenue - m.daily_mart_revenue) > NUMERIC '0.01'

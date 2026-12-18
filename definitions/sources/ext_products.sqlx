@@ -1,0 +1,18 @@
+config {
+  type: "operations",
+  hasOutput: true,
+  schema: helpers.datasets.rawInput,
+  name: "ext_products",
+  tags: ["schedule_daily", "sources"],
+  description: "External table over raw product catalog CSV in gs://sidekick-1024."
+}
+
+CREATE SCHEMA IF NOT EXISTS `${helpers.datasetFromSelf(self())}` OPTIONS (location = '${dataform.projectConfig.defaultLocation}');
+CREATE OR REPLACE EXTERNAL TABLE
+  ${self()} ( sku STRING,
+    product_name STRING,
+    category STRING,
+    unit_price NUMERIC,
+    is_active BOOL ) OPTIONS ( format = 'CSV',
+    uris = ['${constants.GCS_LANDING_PATH}/products.csv'],
+    skip_leading_rows = 1 );

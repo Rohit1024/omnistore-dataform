@@ -1,0 +1,29 @@
+config {
+  type: "table",
+  schema: helpers.datasets.core,
+  name: "dim_channel",
+  tags: ["schedule_daily", "core"],
+  assertions: {
+    uniqueKey: ["channel_sk"],
+    nonNull: ["channel_sk", "channel_code"]
+  },
+  description: "Sales channel dimension."
+}
+
+WITH
+  channels AS (
+  SELECT
+    *
+  FROM
+    UNNEST([ STRUCT("DIRECT_WEB" AS channel_code,
+        "Direct Web Store" AS channel_name,
+        "Direct" AS channel_type), STRUCT("MARKETPLACE_A",
+        "Marketplace A",
+        "Third-Party") ]) )
+SELECT
+  ${helpers.surrogateKey(["channel_code"])} AS channel_sk,
+  channel_code,
+  channel_name,
+  channel_type
+FROM
+  channels

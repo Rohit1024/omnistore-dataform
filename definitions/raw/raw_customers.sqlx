@@ -1,0 +1,16 @@
+config {
+  type: "view",
+  schema: helpers.datasets.raw,
+  name: "raw_customers",
+  tags: ["schedule_daily", "raw"],
+  description: "Normalized view over direct customer records."
+}
+
+SELECT
+  TRIM(customer_id) AS customer_id,
+  TRIM(full_name) AS full_name,
+  LOWER(TRIM(email)) AS email,
+  UPPER(TRIM(country_code)) AS country_code,
+  created_at
+FROM
+  ${ref(helpers.datasets.rawInput, "ext_customers")}

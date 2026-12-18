@@ -1,0 +1,73 @@
+config {
+  type: "table",
+  schema: helpers.datasets.staging,
+  name: "stg_orders_unified",
+  tags: ["schedule_daily", "staging"],
+  assertions: {
+    uniqueKey: ["order_line_sk"],
+    nonNull: ["order_line_sk", "order_id", "order_date", "customer_natural_key", "sku", "net_amount"]
+  },
+  description: "Canonical, deduplicated order lines unified across web and Marketplace A."
+}
+
+WITH web_orders AS (
+  SELECT
+    "WEB" AS source_system,
+    "DIRECT_WEB" AS channel_code,
+    w.order_id,
+    w.line_number,
+    COALESCE(c.email, LOWER(w.customer_id)) AS customer_natural_key,
+    w.sku,
+    w.quantity,
+    CAST(w.quantity * w.unit_price AS NUMERIC) AS net_amount,
+    w.currency_code,
+    w.order_timestamp,
+    DATE(w.order_timestamp) AS order_date,
+    w.loaded_at
+  FROM ${ref(helpers.datasets.raw, "raw_web_orders")} AS w
+  LEFT JOIN ${ref(helpers.datasets.raw, "raw_customers")} AS c
+    ON w.customer_id = c.customer_id
+),
+
+marketplace_orders AS (
+  SELECT
+    "MARKETPLACE_A" AS source_system,
+    "MARKETPLACE_A" AS channel_code,
+    m.order_id,
+    1 AS line_number,
+    m.buyer_email AS customer_natural_key,
+    m.sku,
+    m.quantity,
+    CAST(m.gross_amount AS NUMERIC) AS net_amount,
+    m.currency_code,
+    m.order_timestamp,
+    DATE(m.order_timestamp) AS order_date,
+    m.loaded_at
+  FROM ${ref(helpers.datasets.raw, "raw_marketplace_a_orders")} AS m
+),
+
+unioned AS (
+  SELECT * FROM web_orders
+  UNION ALL
+  SELECT * FROM marketplace_orders
+)
+
+SELECT
+  ${helpers.surrogateKey(["source_system", "order_id", "line_number"])} AS order_line_sk,
+  source_system,
+  channel_code,
+  order_id,
+  line_number,
+  customer_natural_key,
+  sku,
+  quantity,
+  net_amount,
+  currency_code,
+  order_timestamp,
+  order_date,
+  loaded_at
+FROM unioned
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY source_system, order_id, line_number
+  ORDER BY loaded_at DESC
+) = 1

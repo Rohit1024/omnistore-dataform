@@ -1,0 +1,31 @@
+config {
+  type: "table",
+  schema: helpers.datasets.core,
+  name: "fact_daily_revenue",
+  tags: ["schedule_daily", "core"],
+  bigquery: {
+    partitionBy: "order_date",
+    clusterBy: ["channel_sk", "currency_code"]
+  },
+  assertions: {
+    uniqueKey: ["order_date", "channel_sk", "currency_code"],
+    nonNull: ["order_date", "channel_sk", "currency_code", "total_net_revenue"]
+  },
+  description: "Daily aggregated revenue mart for BI dashboards."
+}
+
+SELECT
+  order_date,
+  date_key,
+  channel_sk,
+  currency_code,
+  COUNT(DISTINCT order_id) AS order_count,
+  SUM(quantity) AS total_units,
+  SUM(net_amount) AS total_net_revenue
+FROM
+  ${ref(helpers.datasets.core, "fact_orders")}
+GROUP BY
+  1,
+  2,
+  3,
+  4

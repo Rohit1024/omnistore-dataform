@@ -1,0 +1,73 @@
+config {
+  type: "incremental",
+  schema: helpers.datasets.core,
+  name: "fact_orders",
+  uniqueKey: ["order_line_sk"],
+  tags: ["schedule_daily", "core"],
+  bigquery: {
+    partitionBy: "order_date",
+    clusterBy: ["channel_sk", "customer_sk"],
+    updatePartitionFilter: "order_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 7 DAY)"
+  },
+  assertions: {
+    uniqueKey: ["order_line_sk"],
+    nonNull: [
+      "order_line_sk",
+      "date_key",
+      "order_date",
+      "customer_sk",
+      "channel_sk",
+      "product_sk",
+      "net_amount"
+    ]
+  },
+  description: "Incremental order-line fact table across direct web and Marketplace A."
+}
+
+SELECT
+  o.order_line_sk,
+  o.order_id,
+  o.line_number,
+  CAST(FORMAT_DATE("%Y%m%d", o.order_date) AS INT64) AS date_key,
+  o.order_date,
+  o.order_timestamp,
+  c.customer_sk,
+  ch.channel_sk,
+  p.product_sk,
+  o.source_system,
+  o.quantity,
+  o.net_amount,
+  o.currency_code,
+  o.loaded_at
+FROM
+  ${ref(helpers.datasets.staging, "stg_orders_unified")} AS o
+LEFT JOIN
+  ${ref(helpers.datasets.core, "dim_customer")} AS c
+ON
+  o.customer_natural_key = c.customer_natural_key
+LEFT JOIN
+  ${ref(helpers.datasets.core, "dim_channel")} AS ch
+ON
+  o.channel_code = ch.channel_code
+LEFT JOIN
+  ${ref(helpers.datasets.core, "dim_product_scd2")} AS p
+ON
+  o.sku = p.sku
+  AND o.order_timestamp >= p.valid_from
+  AND o.order_timestamp < p.valid_to
+WHERE
+  o.loaded_at >= max_loaded_ts
+QUALIFY
+  ROW_NUMBER() OVER (PARTITION BY o.order_line_sk ORDER BY o.loaded_at DESC ) = 1
+
+pre_operations {
+  DECLARE
+    max_loaded_ts TIMESTAMP DEFAULT (
+    ${
+      when(incremental(),
+        `SELECT TIMESTAMP_SUB(MAX(loaded_at), INTERVAL ${constants.LOOKBACK_DAYS} DAY) FROM ${self()}`,
+        `SELECT TIMESTAMP("1970-01-01 00:00:00 UTC")`
+      )
+    }
+    );
+}

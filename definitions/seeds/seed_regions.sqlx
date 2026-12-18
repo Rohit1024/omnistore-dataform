@@ -1,0 +1,27 @@
+config {
+  type: "table",
+  schema: helpers.datasets.raw,
+  name: "seed_regions",
+  tags: ["schedule_daily", "seeds"],
+  description: "Static country-to-region lookup table versioned in Git."
+}
+
+SELECT
+  *
+FROM
+  UNNEST([ STRUCT("IN" AS country_code,
+      "India" AS country_name,
+      "APAC" AS region,
+      "INR" AS default_currency), STRUCT("GB",
+      "United Kingdom",
+      "EMEA",
+      "GBP"), STRUCT("DE",
+      "Germany",
+      "EMEA",
+      "EUR"), STRUCT("FR",
+      "France",
+      "EMEA",
+      "EUR"), STRUCT("US",
+      "United States",
+      "NA",
+      "USD") ])

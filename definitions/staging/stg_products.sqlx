@@ -1,0 +1,23 @@
+config {
+  type: "table",
+  schema: helpers.datasets.staging,
+  name: "stg_products",
+  tags: ["schedule_daily", "staging"],
+  assertions: {
+    uniqueKey: ["sku"],
+    nonNull: ["sku", "product_name", "unit_price", "row_hash"]
+  },
+  description: "Deduplicated product snapshot with attribute hash for SCD2 change detection."
+}
+
+SELECT
+  sku,
+  product_name,
+  category,
+  unit_price,
+  is_active,
+  ${helpers.surrogateKey(["product_name", "category", "unit_price", "is_active"])} AS row_hash
+FROM
+  ${ref(helpers.datasets.raw, "raw_products")}
+QUALIFY
+  ROW_NUMBER() OVER (PARTITION BY sku ORDER BY is_active DESC, unit_price DESC ) = 1

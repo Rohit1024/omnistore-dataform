@@ -1,0 +1,12 @@
+defaultProject: sidekick-1024
+defaultLocation: US
+defaultDataset: omnistore_core
+defaultAssertionDataset: omnistore_assertions
+dataformCoreVersion: 3.0.43
+vars:
+  gcs_landing_path: gs://sidekick-1024/landing/csv
+  raw_input_dataset: omnistore_raw_input
+  raw_dataset: omnistore_raw
+  staging_dataset: omnistore_staging
+  core_dataset: omnistore_core
+  lookback_days: "3"

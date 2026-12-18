@@ -1,0 +1,27 @@
+config {
+  type: "table",
+  schema: helpers.datasets.core,
+  name: "dim_customer",
+  tags: ["schedule_daily", "core"],
+  bigquery: {
+    clusterBy: ["region", "country_code"]
+  },
+  assertions: {
+    uniqueKey: ["customer_sk"],
+    nonNull: ["customer_sk", "customer_natural_key"]
+  },
+  description: "Conformed customer dimension."
+}
+
+SELECT
+  customer_sk,
+  customer_natural_key,
+  customer_id,
+  full_name,
+  email,
+  country_code,
+  country_name,
+  region,
+  created_at
+FROM
+  ${ref(helpers.datasets.staging, "stg_customers_unified")}

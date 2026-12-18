@@ -1,0 +1,70 @@
+config {
+  type: "table",
+  schema: helpers.datasets.staging,
+  name: "stg_customers_unified",
+  tags: ["schedule_daily", "staging"],
+  assertions: {
+    uniqueKey: ["customer_sk"],
+    nonNull: ["customer_sk", "customer_natural_key"]
+  },
+  description: "Unified and deduplicated customers across direct web and Marketplace A."
+}
+
+WITH
+  direct_customers AS (
+  SELECT
+    email AS customer_natural_key,
+    customer_id,
+    full_name,
+    email,
+    country_code,
+    created_at,
+    1 AS source_priority
+  FROM
+    ${ref(helpers.datasets.raw, "raw_customers")} ),
+  marketplace_buyers AS (
+  SELECT
+    buyer_email AS customer_natural_key,
+    CAST(NULL AS STRING) AS customer_id,
+    CAST(NULL AS STRING) AS full_name,
+    buyer_email AS email,
+    CAST(NULL AS STRING) AS country_code,
+    MIN(order_timestamp) AS created_at,
+    2 AS source_priority
+  FROM
+    ${ref(helpers.datasets.raw, "raw_marketplace_a_orders")}
+  GROUP BY
+    buyer_email ),
+  unioned AS (
+  SELECT
+    *
+  FROM
+    direct_customers
+  UNION ALL
+  SELECT
+    *
+  FROM
+    marketplace_buyers ),
+  deduped AS (
+  SELECT
+    *
+  FROM
+    unioned
+  QUALIFY
+    ROW_NUMBER() OVER (PARTITION BY customer_natural_key ORDER BY source_priority ASC, created_at ASC ) = 1 )
+SELECT
+  ${helpers.surrogateKey(["d.customer_natural_key"])} AS customer_sk,
+  d.customer_natural_key,
+  d.customer_id,
+  COALESCE(d.full_name, "Unknown Marketplace Buyer") AS full_name,
+  d.email,
+  COALESCE(d.country_code, "UNKNOWN") AS country_code,
+  COALESCE(r.country_name, "Unknown") AS country_name,
+  COALESCE(r.region, "UNKNOWN") AS region,
+  d.created_at
+FROM
+  deduped AS d
+LEFT JOIN
+  ${ref(helpers.datasets.raw, "seed_regions")} AS r
+ON
+  d.country_code = r.country_code

@@ -1,0 +1,90 @@
+config {
+  type: "operations",
+  hasOutput: true,
+  schema: helpers.datasets.core,
+  name: "dim_product_scd2",
+  tags: ["schedule_daily", "core"],
+  description: "SCD Type 2 product dimension tracking price, category, and active status history."
+}
+
+DECLARE
+  run_ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP();
+CREATE SCHEMA IF NOT EXISTS `${helpers.datasetFromSelf(self())}` OPTIONS (location = '${dataform.projectConfig.defaultLocation}');
+CREATE TABLE IF NOT EXISTS
+  ${self()} ( product_sk STRING NOT NULL,
+    sku STRING NOT NULL,
+    product_name STRING,
+    category STRING,
+    unit_price NUMERIC,
+    is_active BOOL,
+    row_hash STRING NOT NULL,
+    valid_from TIMESTAMP NOT NULL,
+    valid_to TIMESTAMP NOT NULL,
+    is_current BOOL NOT NULL )
+CLUSTER BY
+  sku,
+  is_current;
+  -- 1. Expire current records whose tracked attributes changed
+UPDATE
+  ${self()} AS tgt
+SET
+  valid_to = run_ts,
+  is_current = FALSE
+FROM
+  ${ref(helpers.datasets.staging, "stg_products")} AS src
+WHERE
+  tgt.sku = src.sku
+  AND tgt.is_current = TRUE
+  AND tgt.row_hash != src.row_hash;
+  -- 2. Insert brand-new SKUs (backdated to epoch so historical orders join cleanly)
+  --    and new versions of expired SKUs (starting at run_ts)
+INSERT INTO
+  ${self()} ( product_sk,
+    sku,
+    product_name,
+    category,
+    unit_price,
+    is_active,
+    row_hash,
+    valid_from,
+    valid_to,
+    is_current )
+SELECT
+  ${
+    helpers.surrogateKey([
+      "src.sku",
+      "src.row_hash",
+      "CASE WHEN hist.sku IS NULL THEN '1970-01-01' ELSE CAST(run_ts AS STRING) END"
+    ])
+  }
+  AS product_sk,
+  src.sku,
+  src.product_name,
+  src.category,
+  src.unit_price,
+  src.is_active,
+  src.row_hash,
+  CASE
+    WHEN hist.sku IS NULL THEN TIMESTAMP("1970-01-01 00:00:00 UTC")
+  ELSE
+  run_ts
+END
+  AS valid_from,
+  TIMESTAMP("9999-12-31 23:59:59 UTC") AS valid_to,
+  TRUE AS is_current
+FROM
+  ${ref(helpers.datasets.staging, "stg_products")} AS src
+LEFT JOIN (
+  SELECT
+    DISTINCT sku
+  FROM
+    ${self()} ) AS hist
+ON
+  src.sku = hist.sku
+LEFT JOIN
+  ${self()} AS curr
+ON
+  src.sku = curr.sku
+  AND curr.is_current = TRUE
+WHERE
+  curr.sku IS NULL;

@@ -1,0 +1,35 @@
+config {
+  type: "assertion",
+  tags: ["assertions"],
+  description: "Fails if any fact_orders row has a dangling foreign key to dim_date, dim_customer, dim_channel, or dim_product_scd2."
+}
+
+SELECT
+  f.order_line_sk,
+  f.date_key,
+  f.customer_sk,
+  f.channel_sk,
+  f.product_sk
+FROM
+  ${ref(helpers.datasets.core, "fact_orders")} AS f
+LEFT JOIN
+  ${ref(helpers.datasets.core, "dim_date")} AS d
+ON
+  f.date_key = d.date_key
+LEFT JOIN
+  ${ref(helpers.datasets.core, "dim_customer")} AS c
+ON
+  f.customer_sk = c.customer_sk
+LEFT JOIN
+  ${ref(helpers.datasets.core, "dim_channel")} AS ch
+ON
+  f.channel_sk = ch.channel_sk
+LEFT JOIN
+  ${ref(helpers.datasets.core, "dim_product_scd2")} AS p
+ON
+  f.product_sk = p.product_sk
+WHERE
+  d.date_key IS NULL
+  OR c.customer_sk IS NULL
+  OR ch.channel_sk IS NULL
+  OR p.product_sk IS NULL

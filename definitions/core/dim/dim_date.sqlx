@@ -1,0 +1,34 @@
+config {
+  type: "table",
+  schema: helpers.datasets.core,
+  name: "dim_date",
+  tags: ["schedule_daily", "core"],
+  assertions: {
+    uniqueKey: ["date_key"],
+    nonNull: ["date_key", "full_date"]
+  },
+  description: "Conformed calendar dimension driven by includes/constants.js."
+}
+
+SELECT
+  CAST(FORMAT_DATE("%Y%m%d", d) AS INT64) AS date_key,
+  d AS full_date,
+  EXTRACT(YEAR
+  FROM
+    d) AS year,
+  EXTRACT(QUARTER
+  FROM
+    d) AS quarter,
+  EXTRACT(MONTH
+  FROM
+    d) AS month,
+  FORMAT_DATE("%B", d) AS month_name,
+  EXTRACT(DAYOFWEEK
+  FROM
+    d) AS day_of_week,
+  EXTRACT(DAYOFWEEK
+  FROM
+    d) IN (1,
+    7) AS is_weekend
+FROM
+  UNNEST( GENERATE_DATE_ARRAY( DATE("${constants.CALENDAR_START}"), DATE("${constants.CALENDAR_END}") ) ) AS d
