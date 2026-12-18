@@ -12,7 +12,7 @@ A production-style **Dataform Core v3** reference warehouse running on a single 
 - **Multi-source unification & deduplication:** Merges direct web orders and Marketplace A feeds (with distinct column names) into `stg_orders_unified` and `stg_customers_unified`, resolving late-arriving duplicates via `QUALIFY ROW_NUMBER()`.
 - **Incremental facts & SCD Type 2 dimensions:** `fact_orders` uses a rolling lookback watermark, `uniqueKey` merging, `order_date` partitioning, and clustering; `dim_product_scd2` tracks historical price, category, and active-status changes.
 - **Zero-dependency surrogate keys:** Deterministic `TO_HEX(MD5(...))` hashing implemented once in `includes/helpers.js` without external npm packages.
-- **Automated quality gates:** Combines inline table assertions, standalone cross-table reconciliation assertions, and `.sqlx` unit tests (`dataform test`).
+- **Automated quality gates:** Combines inline table assertions, standalone cross-table reconciliation assertions, and JavaScript unit tests (`dataform test`).
 - **Keyless CI/CD via Workload Identity Federation:** GitHub Actions validates formatting, compiles the DAG, runs BigQuery unit tests on every Pull Request, and deploys Staging automatically on merge to `main` without storing JSON service account keys.
 
 ---
@@ -88,8 +88,8 @@ omnistore-dataform/
 │   ├── assertions/                           # Cross-table data quality assertions
 │   │   ├── assert_fact_orders_fk_valid.sqlx
 │   │   └── assert_revenue_reconciliation.sqlx
-│   └── tests/                                # SQLX unit tests with inline mock data
-│       └── test_stg_orders_unified.sqlx
+│   └── tests/                                # JavaScript unit tests with inline mock data
+│       └── test_stg_orders_unified.js
 ├── generator/                                # Zero-dependency dummy data generator
 │   ├── generate_data.py
 │   └── output/                               # Gitignored local generated CSV/NDJSON files
@@ -186,7 +186,7 @@ dataform format --check
 # Validate SQLX syntax, JS includes, and ref() graph offline (no BigQuery connection)
 dataform compile
 
-# Run SQLX unit tests against BigQuery using inline mock data (touches no tables)
+# Run unit tests against BigQuery using inline mock data (touches no tables)
 dataform test
 
 # First-time full build into isolated *_local_dev datasets
@@ -205,7 +205,7 @@ dataform run \
 dataform run --schema-suffix=local_dev --dry-run
 ```
 
-> **Note on `.sqlx` unit tests:** Models covered by `.sqlx` unit tests (such as `stg_orders_unified.sqlx`) must use single-argument `ref("table_name")` calls so Dataform's `input "table_name" { ... }` blocks resolve cleanly.
+> **Note on unit tests:** JS unit tests (such as `test_stg_orders_unified.js`) must match the exact `ref(schema, table)` signature used in the target model (e.g. `.input({ schema: helpers.datasets.raw, name: "..." }, ...)`), and models should include a deterministic `ORDER BY` because `dataform test` compares rows by position.
 
 ---
 
