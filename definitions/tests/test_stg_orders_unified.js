@@ -93,4 +93,5 @@ test("test_stg_orders_unified")
       TIMESTAMP("2026-12-02 12:00:00 UTC") AS order_timestamp,
       DATE("2026-12-02") AS order_date,
       TIMESTAMP("2026-12-02 12:30:00 UTC") AS loaded_at
+    ORDER BY order_line_sk
   `);

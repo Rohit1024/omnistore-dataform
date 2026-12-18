@@ -10,7 +10,8 @@ config {
   description: "Canonical, deduplicated order lines unified across web and Marketplace A."
 }
 
-WITH web_orders AS (
+WITH
+  web_orders AS (
   SELECT
     "WEB" AS source_system,
     "DIRECT_WEB" AS channel_code,
@@ -24,12 +25,13 @@ WITH web_orders AS (
     w.order_timestamp,
     DATE(w.order_timestamp) AS order_date,
     w.loaded_at
-  FROM ${ref(helpers.datasets.raw, "raw_web_orders")} AS w
-  LEFT JOIN ${ref(helpers.datasets.raw, "raw_customers")} AS c
-    ON w.customer_id = c.customer_id
-),
-
-marketplace_orders AS (
+  FROM
+    ${ref(helpers.datasets.raw, "raw_web_orders")} AS w
+  LEFT JOIN
+    ${ref(helpers.datasets.raw, "raw_customers")} AS c
+  ON
+    w.customer_id = c.customer_id ),
+  marketplace_orders AS (
   SELECT
     "MARKETPLACE_A" AS source_system,
     "MARKETPLACE_A" AS channel_code,
@@ -43,15 +45,18 @@ marketplace_orders AS (
     m.order_timestamp,
     DATE(m.order_timestamp) AS order_date,
     m.loaded_at
-  FROM ${ref(helpers.datasets.raw, "raw_marketplace_a_orders")} AS m
-),
-
-unioned AS (
-  SELECT * FROM web_orders
+  FROM
+    ${ref(helpers.datasets.raw, "raw_marketplace_a_orders")} AS m ),
+  unioned AS (
+  SELECT
+    *
+  FROM
+    web_orders
   UNION ALL
-  SELECT * FROM marketplace_orders
-)
-
+  SELECT
+    *
+  FROM
+    marketplace_orders )
 SELECT
   ${helpers.surrogateKey(["source_system", "order_id", "line_number"])} AS order_line_sk,
   source_system,
@@ -66,8 +71,9 @@ SELECT
   order_timestamp,
   order_date,
   loaded_at
-FROM unioned
-QUALIFY ROW_NUMBER() OVER (
-  PARTITION BY source_system, order_id, line_number
-  ORDER BY loaded_at DESC
-) = 1
+FROM
+  unioned
+QUALIFY
+  ROW_NUMBER() OVER (PARTITION BY source_system, order_id, line_number ORDER BY loaded_at DESC ) = 1
+ORDER BY
+  order_line_sk
