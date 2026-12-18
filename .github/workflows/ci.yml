@@ -1,0 +1,57 @@
+name: Dataform CI
+
+on:
+  pull_request:
+    branches: [main, prod]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # Required for GitHub to mint the OIDC JWT
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Authenticate to Google Cloud via WIF
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: sidekick-1024
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+          export_environment_variables: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      - name: Install Dataform CLI
+        run: npm install -g @dataform/cli
+
+      - name: Check SQLX and JS formatting
+        run: dataform format --check
+
+      - name: Compile Dataform DAG
+        run: dataform compile
+
+      - name: Create ephemeral ADC .df-credentials.json
+        run: |
+          cat <<'EOF' > .df-credentials.json
+          {
+            "projectId": "sidekick-1024",
+            "location": "US"
+          }
+          EOF
+
+      - name: Run Dataform unit tests on BigQuery
+        run: dataform test
